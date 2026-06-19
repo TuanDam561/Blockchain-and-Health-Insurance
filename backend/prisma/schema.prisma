@@ -1,0 +1,89 @@
+datasource db {
+  provider = "sqlite"
+  url      = "file:./dev.db"
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+model User {
+  id               Int       @id @default(autoincrement())
+  name             String
+  email            String    @unique
+  password         String
+  role             String    // "PATIENT", "HOSPITAL", "INSURANCE"
+  walletAddress    String?   // MetaMask address if connected
+  createdAt        DateTime  @default(now())
+  
+  // Relations
+  wallet           Wallet?
+  policies         Policy[]
+  invoicesIssued   Invoice[] @relation("IssuedInvoices")
+  invoicesReceived Invoice[] @relation("ReceivedInvoices")
+  claimsAsPatient  Claim[]   @relation("PatientClaims")
+  claimsAsHospital Claim[]   @relation("HospitalClaims")
+}
+
+model Wallet {
+  id        Int      @id @default(autoincrement())
+  userId    Int      @unique
+  balance   Float    // Virtual ETH balance
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Policy {
+  id              Int      @id @default(autoincrement())
+  patientId       Int
+  planName        String   // "BASIC", "PREMIUM", "VIP"
+  coveragePercent Float    // e.g. 70.0, 80.0, 90.0
+  maxCoverage     Float    // e.g. 50.0, 100.0, 200.0 (in ETH)
+  status          String   // "ACTIVE", "EXPIRED"
+  createdAt       DateTime @default(now())
+  
+  patient         User     @relation(fields: [patientId], references: [id], onDelete: Cascade)
+}
+
+model Invoice {
+  id          Int      @id @default(autoincrement())
+  patientId   Int
+  hospitalId  Int
+  amount      Float    // Invoice amount in ETH
+  description String
+  status      String   // "UNPAID", "CLAIM_SUBMITTED", "PAID"
+  createdAt   DateTime @default(now())
+
+  patient     User     @relation("ReceivedInvoices", fields: [patientId], references: [id], onDelete: Cascade)
+  hospital    User     @relation("IssuedInvoices", fields: [hospitalId], references: [id], onDelete: Cascade)
+  claims      Claim[]
+}
+
+model Claim {
+  id                      Int      @id @default(autoincrement())
+  invoiceId               Int
+  patientId               Int
+  hospitalId              Int
+  amount                  Float    // in ETH
+  insuranceShare          Float?   // Calculated share for insurance to pay
+  patientShare            Float?   // Calculated share for patient to pay
+  status                  String   // "PENDING", "APPROVED", "REJECTED", "PAID"
+  txHash                  String?  // Blockchain transaction hash
+  createdAt               DateTime @default(now())
+  resolvedAt              DateTime?
+
+  invoice                 Invoice  @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  patient                 User     @relation("PatientClaims", fields: [patientId], references: [id], onDelete: Cascade)
+  hospital                User     @relation("HospitalClaims", fields: [hospitalId], references: [id], onDelete: Cascade)
+}
+
+model Transaction {
+  id        Int      @id @default(autoincrement())
+  fromId    Int?     // User ID of sender
+  toId      Int?     // User ID of receiver
+  fromRole  String?
+  toRole    String?
+  amount    Float
+  type      String   // "BUY_POLICY", "CLAIM_PAYMENT_INSURANCE", "CLAIM_PAYMENT_PATIENT"
+  txHash    String?  // Blockchain transaction hash if MetaMask was used
+  timestamp DateTime @default(now())
+}

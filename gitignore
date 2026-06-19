@@ -1,0 +1,26 @@
+# Chỉ quan tâm 3 thư mục này
+/*
+!/backend/
+!/blockchain/
+!/frontend/
+
+# Cho phép theo dõi toàn bộ nội dung bên trong
+!/backend/**
+!/blockchain/**
+!/frontend/**
+
+# Ignore node_modules ở mọi nơi
+**/node_modules/
+
+# Logs
+*.log
+
+# Environment
+.env
+
+# Build folders
+**/dist/
+**/build/
+
+# Cache
+**/.cache/
